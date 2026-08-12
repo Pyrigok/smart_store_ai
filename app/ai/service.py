@@ -1,10 +1,10 @@
 from app.ai.client import client
-from app.ai.tools import get_products, TOOLS
+from app.ai.dispatcher import execute_tool
+
 
 class AIService:
 
     def ask(self, message: str) -> str:
-
         tools = [
             {
                 "type": "function",
@@ -24,29 +24,32 @@ class AIService:
             tools=tools,
         )
 
-        tool_outputs = []
+        while True:
+            tool_outputs = []
 
-        for item in response.output:
-            if item.type != "function_call":
-                continue
+            for item in response.output:
+                if item.type != "function_call":
+                    continue
 
-            tool = TOOLS[item.name]
+                result = execute_tool(
+                    name=item.name,
+                    arguments=item.arguments,
+                )
 
-            result = tool()
+                tool_outputs.append(
+                    {
+                        "type": "function_call_output",
+                        "call_id": item.call_id,
+                        "output": str(result),
+                    }
+                )
 
-            tool_outputs.append(
-                {
-                    "type": "function_call_output",
-                    "call_id": item.call_id,
-                    "output": str(result),
-                }
-            )
+            if not tool_outputs:
+                return response.output_text
 
-        if tool_outputs:
             response = client.responses.create(
                 model="gpt-4.1-mini",
                 previous_response_id=response.id,
                 input=tool_outputs,
+                tools=tools,
             )
-
-        return response.output_text
