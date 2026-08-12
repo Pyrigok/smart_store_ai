@@ -21,6 +21,20 @@ def get_products():
         },
     ]
 
+def get_product(product_id: int):
+
+    products = get_products()
+
+    for product in products:
+        if product["id"] == product_id:
+            return product
+
+    return {
+        "error": f"Product {product_id} not found"
+    }
+
+
 TOOLS = {
     "get_products": get_products,
+    "get_product": get_product,
 }

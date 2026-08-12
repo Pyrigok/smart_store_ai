@@ -15,7 +15,22 @@ class AIService:
                     "properties": {},
                     "required": [],
                 },
-            }
+            },
+            {
+                "type": "function",
+                "name": "get_product",
+                "description": "Get a product by its ID.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "product_id": {
+                            "type": "integer",
+                            "description": "The ID of the product.",
+                        }
+                    },
+                    "required": ["product_id"],
+                },
+            },
         ]
 
         response = client.responses.create(
