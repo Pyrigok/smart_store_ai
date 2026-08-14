@@ -1,6 +1,10 @@
 from fastapi import APIRouter
 
+from app.ai.client import client
+from app.ai.schema import function_to_tool
 from app.ai.service import AIService
+from app.ai.state import AgentState
+from app.ai.tools import TOOLS
 from app.schemas import ChatRequest, ChatResponse
 
 router = APIRouter()
@@ -17,3 +21,100 @@ async def chat(request: ChatRequest):
     return ChatResponse(
         response=answer
     )
+
+@router.post("/debug-state")
+async def debug_state(request: ChatRequest):
+    state = AgentState(request.message)
+
+    state.add_tool_call(
+        name="get_product",
+        arguments='{"product_id": 2}',
+        call_id="call_123",
+    )
+
+    state.add_tool_result(
+        call_id="call_123",
+        result={
+            "id": 2,
+            "name": "Dell XPS",
+            "price": 1800,
+            "stock": 8,
+        },
+    )
+
+    state.add_assistant_message(
+        "Product 2 is Dell XPS. "
+        "The price is $1800 and there are 8 items in stock."
+    )
+
+    return {
+        "messages": state.messages
+    }
+
+@router.post("/debug-agent-state")
+async def debug_agent_state(request: ChatRequest):
+    """
+    Sends a message to the LLM and stores the returned tool
+    calls in our internal AgentState.
+
+    This endpoint demonstrates how the OpenAI response is
+    translated into the application's agent state.
+    """
+
+    state = AgentState(request.message)
+
+    tools = [
+        function_to_tool(function)
+        for function in TOOLS.values()
+    ]
+
+    response = client.responses.create(
+        model="gpt-4.1-mini",
+        input=request.message,
+        tools=tools,
+    )
+
+    for item in response.output:
+        if item.type != "function_call":
+            continue
+
+        state.add_openai_tool_call(item)
+
+    return {
+        "messages": state.messages
+    }
+
+@router.post("/debug-openai")
+async def debug_openai(request: ChatRequest):
+    """
+    Sends a message directly to the LLM and returns
+    the raw structure of the OpenAI response.
+
+    This endpoint is used for learning and debugging.
+    It allows us to inspect how the LLM represents
+    normal responses and tool calls.
+    """
+
+    tools = [
+        function_to_tool(function)
+        for function in TOOLS.values()
+    ]
+
+    response = client.responses.create(
+        model="gpt-4.1-mini",
+        input=request.message,
+        tools=tools,
+    )
+
+    return {
+        "response_id": response.id,
+        "output": [
+            {
+                "type": item.type,
+                "name": getattr(item, "name", None),
+                "arguments": getattr(item, "arguments", None),
+                "call_id": getattr(item, "call_id", None),
+            }
+            for item in response.output
+        ],
+    }

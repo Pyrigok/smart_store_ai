@@ -2,6 +2,10 @@ import inspect
 
 
 def function_to_tool(function):
+    """
+    Converts a Python function into a tool schema that
+    can be provided to the LLM.
+    """
 
     signature = inspect.signature(function)
 

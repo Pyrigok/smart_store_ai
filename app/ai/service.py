@@ -5,6 +5,10 @@ from app.ai.tools import TOOLS
 
 
 class AIService:
+    """
+    Coordinates communication between the application,
+    the LLM, and available tools.
+    """
 
     def ask(self, message: str) -> str:
 
