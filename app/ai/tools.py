@@ -1,5 +1,7 @@
 
 def get_products():
+    """Get the list of all products in the store."""
+
     return [
         {
             "id": 1,
@@ -22,6 +24,7 @@ def get_products():
     ]
 
 def get_product(product_id: int):
+    """Get a product by its ID."""
 
     products = get_products()
 

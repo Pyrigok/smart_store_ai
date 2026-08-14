@@ -1,36 +1,15 @@
 from app.ai.client import client
 from app.ai.dispatcher import execute_tool
+from app.ai.schema import function_to_tool
+from app.ai.tools import TOOLS
 
 
 class AIService:
 
     def ask(self, message: str) -> str:
+
         tools = [
-            {
-                "type": "function",
-                "name": "get_products",
-                "description": "Get the list of all products in the store.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {},
-                    "required": [],
-                },
-            },
-            {
-                "type": "function",
-                "name": "get_product",
-                "description": "Get a product by its ID.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "product_id": {
-                            "type": "integer",
-                            "description": "The ID of the product.",
-                        }
-                    },
-                    "required": ["product_id"],
-                },
-            },
+            function_to_tool(function) for function in TOOLS.values()
         ]
 
         response = client.responses.create(
