@@ -33,44 +33,26 @@ class Agent:
 
     def run(self, message: str) -> AgentState:
         """
-        Runs the agent for a single user message.
+        Runs the complete agent loop.
 
-        The agent repeatedly communicates with the LLM and executes
-        requested tools until the LLM produces a final response
-        or the maximum number of iterations is reached.
+        The agent communicates with the LLM, executes requested tools,
+        sends tool results back to the LLM, and repeats the process
+        until a final answer is produced or the iteration limit is
+        reached.
         """
 
         state = AgentState(message)
 
-        response = client.responses.create(
-            model="gpt-4.1-mini",
-            input=message,
-            tools=self.tools,
-        )
+        response = self._call_llm(message)
 
-        for iteration in range(self.MAX_ITERATIONS):
-
-            has_tool_calls = False
+        for _ in range(self.MAX_ITERATIONS):
 
             tool_start_index = len(state.messages)
 
-            for item in response.output:
-                if item.type != "function_call":
-                    continue
-
-                has_tool_calls = True
-
-                state.add_openai_tool_call(item)
-
-                result = execute_tool(
-                    name=item.name,
-                    arguments=item.arguments,
-                )
-
-                state.add_tool_result(
-                    call_id=item.call_id,
-                    result=result,
-                )
+            has_tool_calls = self._execute_tool_calls(
+                response=response,
+                state=state,
+            )
 
             if not has_tool_calls:
                 state.add_assistant_message(
@@ -79,17 +61,92 @@ class Agent:
 
                 return state
 
-            tool_outputs = state.get_tool_outputs_since(
-                tool_start_index
+            tool_outputs = self._build_tool_outputs(
+                state=state,
+                start_index=tool_start_index,
             )
 
-            response = client.responses.create(
-                model="gpt-4.1-mini",
+            response = self._call_llm(
+                message=tool_outputs,
                 previous_response_id=response.id,
-                input=tool_outputs,
-                tools=self.tools,
             )
 
         raise RuntimeError(
             "Agent exceeded the maximum number of iterations."
+        )
+
+    def _call_llm(
+            self,
+            message,
+            previous_response_id=None,
+    ):
+        """
+        Sends a request to the LLM.
+
+        When previous_response_id is provided, the request continues
+        an existing conversation with the LLM and supplies the new
+        tool results.
+        """
+
+        kwargs = {
+            "model": "gpt-4.1-mini",
+            "tools": self.tools,
+        }
+
+        if previous_response_id is None:
+            kwargs["input"] = message
+        else:
+            kwargs["previous_response_id"] = previous_response_id
+            kwargs["input"] = message
+
+        return client.responses.create(**kwargs)
+
+    def _execute_tool_calls(
+            self,
+            response,
+            state,
+    ):
+        """
+        Executes all tool calls returned by the LLM.
+
+        Each tool call is recorded in AgentState, executed through
+        the dispatcher, and followed by storing its result in state.
+
+        Returns True when at least one tool call was executed.
+        """
+
+        has_tool_calls = False
+
+        for item in response.output:
+            if item.type != "function_call":
+                continue
+
+            has_tool_calls = True
+
+            state.add_openai_tool_call(item)
+
+            result = execute_tool(
+                name=item.name,
+                arguments=item.arguments,
+            )
+
+            state.add_tool_result(
+                call_id=item.call_id,
+                result=result,
+            )
+
+        return has_tool_calls
+
+    def _build_tool_outputs(
+            self,
+            state,
+            start_index,
+    ):
+        """
+        Builds the tool output payload that will be sent back
+        to the LLM for the current agent iteration.
+        """
+
+        return state.get_tool_outputs_since(
+            start_index
         )
