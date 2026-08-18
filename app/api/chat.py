@@ -54,11 +54,9 @@ async def debug_state(request: ChatRequest):
 @router.post("/debug-agent-state")
 async def debug_agent_state(request: ChatRequest):
     """
-    Sends a message to the LLM and stores the returned tool
-    calls in our internal AgentState.
-
-    This endpoint demonstrates how the OpenAI response is
-    translated into the application's agent state.
+    Demonstrates the flow from an LLM tool call to Python
+    tool execution and conversion of the tool result into
+    the format required by the OpenAI Responses API.
     """
 
     state = AgentState(request.message)
@@ -80,8 +78,14 @@ async def debug_agent_state(request: ChatRequest):
 
         state.add_openai_tool_call(item)
 
+        service.execute_tool_call(
+            state=state,
+            tool_call=item,
+        )
+
     return {
-        "messages": state.messages
+        "messages": state.messages,
+        "tool_outputs": state.get_tool_outputs(),
     }
 
 @router.post("/debug-openai")

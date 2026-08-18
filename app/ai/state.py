@@ -113,3 +113,28 @@ class AgentState:
             arguments=item.arguments,
             call_id=item.call_id,
         )
+
+    def get_tool_outputs(self) -> list[dict[str, Any]]:
+        """
+        Converts tool results stored in the agent state into the
+        format expected by the OpenAI Responses API.
+
+        This method keeps the internal AgentState representation
+        separate from the external OpenAI API representation.
+        """
+
+        outputs = []
+
+        for message in self.messages:
+            if message.get("role") != "tool":
+                continue
+
+            outputs.append(
+                {
+                    "type": "function_call_output",
+                    "call_id": message["tool_call_id"],
+                    "output": str(message["content"]),
+                }
+            )
+
+        return outputs
