@@ -18,6 +18,7 @@ class Agent:
     before introducing higher-level frameworks such as LangChain
     and LangGraph.
     """
+    MAX_ITERATIONS = 10
 
     def __init__(self):
         """
@@ -35,25 +36,8 @@ class Agent:
         Runs the agent for a single user message.
 
         The agent repeatedly communicates with the LLM and executes
-        requested tools until the LLM produces a final response.
-
-        This implements the core agent loop:
-
-            user
-              ↓
-            LLM
-              ↓
-            tool call?
-            ↙       ↘
-          yes        no
-           ↓          ↓
-         tool        finish
-           ↓
-         result
-           ↓
-          LLM
-           ↓
-         repeat
+        requested tools until the LLM produces a final response
+        or the maximum number of iterations is reached.
         """
 
         state = AgentState(message)
@@ -64,7 +48,7 @@ class Agent:
             tools=self.tools,
         )
 
-        while True:
+        for iteration in range(self.MAX_ITERATIONS):
 
             has_tool_calls = False
 
@@ -105,3 +89,7 @@ class Agent:
                 input=tool_outputs,
                 tools=self.tools,
             )
+
+        raise RuntimeError(
+            "Agent exceeded the maximum number of iterations."
+        )
