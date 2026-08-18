@@ -6,10 +6,13 @@ from app.ai.service import AIService
 from app.ai.state import AgentState
 from app.ai.tools import TOOLS
 from app.schemas import ChatRequest, ChatResponse
+from app.ai.agent import Agent
 
 router = APIRouter()
 
 service = AIService()
+
+agent = Agent()
 
 
 @router.post(
@@ -146,4 +149,20 @@ async def debug_openai(request: ChatRequest):
             }
             for item in response.output
         ],
+    }
+
+@router.post("/agent")
+async def agent_chat(request: ChatRequest):
+    """
+    Sends a user message to the AI agent and returns
+    the complete internal agent state.
+
+    This endpoint intentionally exposes the state while
+    we are learning how the agent works internally.
+    """
+
+    state = agent.run(request.message)
+
+    return {
+        "messages": state.messages,
     }

@@ -138,3 +138,31 @@ class AgentState:
             )
 
         return outputs
+
+    def get_tool_outputs_since(
+            self,
+            start_index: int,
+    ) -> list[dict[str, Any]]:
+        """
+        Converts tool results added after the specified message index
+        into the format expected by the OpenAI Responses API.
+
+        This allows the agent loop to send only newly generated
+        tool results to the LLM.
+        """
+
+        outputs = []
+
+        for message in self.messages[start_index:]:
+            if message.get("role") != "tool":
+                continue
+
+            outputs.append(
+                {
+                    "type": "function_call_output",
+                    "call_id": message["tool_call_id"],
+                    "output": str(message["content"]),
+                }
+            )
+
+        return outputs
