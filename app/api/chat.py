@@ -54,9 +54,12 @@ async def debug_state(request: ChatRequest):
 @router.post("/debug-agent-state")
 async def debug_agent_state(request: ChatRequest):
     """
-    Demonstrates the flow from an LLM tool call to Python
-    tool execution and conversion of the tool result into
-    the format required by the OpenAI Responses API.
+    Demonstrates the complete tool execution cycle.
+
+    The endpoint sends a user message to the LLM, processes
+    the requested tool, sends the tool result back to the LLM,
+    and returns the final response together with the internal
+    agent state.
     """
 
     state = AgentState(request.message)
@@ -72,9 +75,13 @@ async def debug_agent_state(request: ChatRequest):
         tools=tools,
     )
 
+    has_tool_calls = False
+
     for item in response.output:
         if item.type != "function_call":
             continue
+
+        has_tool_calls = True
 
         state.add_openai_tool_call(item)
 
@@ -83,9 +90,27 @@ async def debug_agent_state(request: ChatRequest):
             tool_call=item,
         )
 
+    if not has_tool_calls:
+        state.add_assistant_message(response.output_text)
+
+        return {
+            "messages": state.messages,
+        }
+
+    tool_outputs = state.get_tool_outputs()
+
+    response = client.responses.create(
+        model="gpt-4.1-mini",
+        previous_response_id=response.id,
+        input=tool_outputs,
+        tools=tools,
+    )
+
+    state.add_assistant_message(response.output_text)
+
     return {
         "messages": state.messages,
-        "tool_outputs": state.get_tool_outputs(),
+        "response": response.output_text,
     }
 
 @router.post("/debug-openai")
