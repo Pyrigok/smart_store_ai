@@ -1,6 +1,7 @@
+from langchain_core.tools import tool
+
 
 def get_products():
-    """Get the list of all products in the store."""
 
     return [
         {
@@ -23,8 +24,11 @@ def get_products():
         },
     ]
 
+@tool
 def get_product(product_id: int):
-    """Get a product by its ID."""
+    """
+    Get a product by its ID.
+    """
 
     products = get_products()
 
@@ -36,6 +40,7 @@ def get_product(product_id: int):
         "error": f"Product {product_id} not found"
     }
 
+@tool
 def check_stock(product_id: int):
     """
     Checks the current stock quantity for a product.
@@ -59,6 +64,7 @@ def check_stock(product_id: int):
         "error": f"Product {product_id} not found"
     }
 
+@tool
 def calculate_discount(product_id: int):
     """
     Calculates a sample discount for a product.
