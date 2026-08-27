@@ -1,8 +1,8 @@
 from app.ai.client import client
 from app.ai.dispatcher import execute_tool
-from app.ai.schema import function_to_tool
 from app.ai.state import AgentState
 from app.ai.tools import TOOLS
+from app.ai.schema import langchain_tool_to_openai_schema
 
 
 class Agent:
@@ -26,9 +26,19 @@ class Agent:
         that are exposed to the LLM.
         """
 
+        # self.tools = [
+        #     function_to_tool(function)
+        #     for function in TOOLS.values()
+        # ]
+
+        # self.tools = [
+        #     tool.tool_schema
+        #     for tool in TOOLS.values()
+        # ]
+
         self.tools = [
-            function_to_tool(function)
-            for function in TOOLS.values()
+            langchain_tool_to_openai_schema(tool)
+            for tool in TOOLS.values()
         ]
 
     def run(self, message: str) -> AgentState:

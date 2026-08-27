@@ -102,7 +102,7 @@ def calculate_discount(product_id: int):
 
 
 TOOLS = {
-    "get_products": get_products,
+    # "get_products": get_products,
     "get_product": get_product,
     "check_stock": check_stock,
     "calculate_discount": calculate_discount,

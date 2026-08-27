@@ -5,8 +5,11 @@ from app.ai.tools import TOOLS
 
 def execute_tool(name: str, arguments: str):
     """
-    Finds a registered tool by name, executes it with the
-    provided arguments, and returns the tool result.
+    Executes a tool requested by the LLM.
+
+    The dispatcher is responsible for locating the tool,
+    decoding JSON arguments, invoking the tool, and returning
+    either the tool result or an error object.
     """
 
     tool = TOOLS.get(name)
@@ -19,9 +22,12 @@ def execute_tool(name: str, arguments: str):
     try:
         kwargs = json.loads(arguments or "{}")
 
-        result = tool(**kwargs)
+        # LangChain tool
+        if hasattr(tool, "invoke"):
+            return tool.invoke(kwargs)
 
-        return result
+        # Plain Python function
+        return tool(**kwargs)
 
     except Exception as exc:
         return {
