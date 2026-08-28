@@ -1,6 +1,7 @@
 from langchain_core.messages import HumanMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 
+from app.ai.langchain_state import LangChainAgentState
 from app.settings import settings
 from app.ai.tools import TOOLS
 
@@ -32,33 +33,31 @@ class LangChainAgent:
 
     def run(self, message: str):
         """
-        Runs the LangChain agent loop.
-
-        The agent repeatedly sends the conversation history
-        to the LLM, executes requested tools, appends ToolMessages,
-        and continues until the model returns a final answer.
+        Runs the LangChain agent loop until a final answer is produced.
         """
 
-        messages = [
-            HumanMessage(content=message)
-        ]
+        state = LangChainAgentState()
+
+        state.add_user_message(message)
 
         for iteration in range(self.MAX_ITERATIONS):
 
             print(f"\n--- Iteration {iteration + 1} ---")
 
-            response = self.model_with_tools.invoke(messages)
+            response = self.model_with_tools.invoke(
+                state.messages
+            )
 
-            messages.append(response)
+            state.add_ai_message(response)
 
             if not response.tool_calls:
-                return response
+                return state
 
             tool_messages = self._execute_tools(
                 response.tool_calls
             )
 
-            messages.extend(tool_messages)
+            state.add_tool_messages(tool_messages)
 
         raise RuntimeError(
             "Maximum number of iterations exceeded."
