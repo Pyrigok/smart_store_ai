@@ -1,4 +1,4 @@
-from langchain_core.messages import HumanMessage, ToolMessage
+from langchain_core.messages import ToolMessage, AIMessage
 from langchain_openai import ChatOpenAI
 
 from app.ai.constants import END_NODE, TOOLS_NODE
@@ -41,7 +41,7 @@ class LangChainAgent:
             list(TOOLS.values())
         )
 
-    def _call_llm(self, state: LangChainAgentState):
+    def _call_llm(self, state: LangChainAgentState) -> AIMessage:
         """
         Sends the current conversation state to the language model.
 
@@ -63,9 +63,22 @@ class LangChainAgent:
 
         return response
 
-    def run(self, message: str):
+    def run(self, message: str) -> LangChainAgentState:
         """
-        Runs the LangChain agent until a final answer is produced.
+        Executes the agent workflow from start to finish.
+
+        Workflow:
+            START
+              ↓
+            LLM Node
+              ↓
+            Router
+              ├── TOOLS_NODE → back to LLM Node
+              └── END_NODE → return state
+
+        Returns:
+            LangChainAgentState: Final conversation state containing
+            the full message history.
         """
 
         state = LangChainAgentState()
@@ -79,12 +92,16 @@ class LangChainAgent:
             self._call_llm(state)
 
             next_node = should_continue(state)
+            print(f"ROUTER → {next_node}")
+
+            if next_node == TOOLS_NODE:
+                self._tools_node(state)
+                continue
 
             if next_node == END_NODE:
                 return state
 
-            if next_node == TOOLS_NODE:
-                self._tools_node(state)
+            raise RuntimeError(f"Unknown next node: {next_node}")
 
         raise RuntimeError(
             "Maximum number of iterations exceeded."
@@ -92,13 +109,11 @@ class LangChainAgent:
 
     def _tools_node(self, state: LangChainAgentState):
         """
-        Executes all tool calls requested by the language model.
+        Executes all tool calls requested by the latest AIMessage.
 
-        Each tool result is converted into a ToolMessage and appended
-        to the conversation state.
-
-        Returns:
-            list[ToolMessage]: The ToolMessages created during execution.
+        The node reads tool calls from the conversation state,
+        executes each tool, creates ToolMessages, and appends
+        them back into the conversation history.
         """
 
         last_ai_message = state.messages[-1]
@@ -126,5 +141,3 @@ class LangChainAgent:
             )
 
         state.add_tool_messages(tool_messages)
-
-        return tool_messages
