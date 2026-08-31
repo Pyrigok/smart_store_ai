@@ -1,26 +1,17 @@
-from app.ai.langchain_state import LangChainAgentState
 from app.ai.constants import TOOLS_NODE, END_NODE
 
 
-def should_continue(state: LangChainAgentState) -> str:
+def should_continue(state):
     """
-    Determines which node should execute next.
+    Determines the next node in the LangGraph workflow.
 
-    The router inspects the last AIMessage in the conversation.
-    If the message contains tool calls, execution should continue
-    with the Tools node. Otherwise, the workflow is complete.
-
-    Returns:
-        "tools" — execute tools.
-        "end" — finish the workflow.
+    If the last AI message contains tool calls, execution is
+    routed to the tools node. Otherwise, the graph finishes.
     """
 
-    last_message = state.messages[-1]
+    last_message = state["messages"][-1]
 
     if last_message.tool_calls:
         return TOOLS_NODE
 
     return END_NODE
-
-
-
