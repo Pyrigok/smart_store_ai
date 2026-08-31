@@ -1,7 +1,9 @@
 from langchain_core.messages import HumanMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 
+from app.ai.constants import END_NODE, TOOLS_NODE
 from app.ai.langchain_state import LangChainAgentState
+from app.ai.router import should_continue
 from app.settings import settings
 from app.ai.tools import TOOLS
 
@@ -11,8 +13,16 @@ class LangChainAgent:
     AI agent built with LangChain primitives while keeping
     our own execution loop.
 
-    This class demonstrates how LangChain tools and messages
-    work internally before introducing LangGraph.
+    A manual implementation of a LangChain-powered agent.
+    This class demonstrates how modern AI agents work
+    internally before introducing LangGraph.
+
+    Responsibilities:
+    - maintain conversation state
+    - call the language model
+    - execute tool calls
+    - route execution between nodes
+    - stop when a final answer is produced
     """
 
     MAX_ITERATIONS = 10
@@ -31,9 +41,31 @@ class LangChainAgent:
             list(TOOLS.values())
         )
 
+    def _call_llm(self, state: LangChainAgentState):
+        """
+        Sends the current conversation state to the language model.
+
+        The model receives the full conversation history and returns
+        an AIMessage, which is appended to the conversation state.
+
+        Returns:
+            AIMessage: The model response containing either tool calls
+            or a final answer.
+        """
+
+        print("\nLLM NODE")
+
+        response = self.model_with_tools.invoke(state.messages)
+
+        print("AI tool calls:", response.tool_calls)
+
+        state.add_ai_message(response)
+
+        return response
+
     def run(self, message: str):
         """
-        Runs the LangChain agent loop until a final answer is produced.
+        Runs the LangChain agent until a final answer is produced.
         """
 
         state = LangChainAgentState()
@@ -44,40 +76,47 @@ class LangChainAgent:
 
             print(f"\n--- Iteration {iteration + 1} ---")
 
-            response = self.model_with_tools.invoke(
-                state.messages
-            )
+            self._call_llm(state)
 
-            state.add_ai_message(response)
+            next_node = should_continue(state)
 
-            if not response.tool_calls:
+            if next_node == END_NODE:
                 return state
 
-            tool_messages = self._execute_tools(
-                response.tool_calls
-            )
-
-            state.add_tool_messages(tool_messages)
+            if next_node == TOOLS_NODE:
+                self._tools_node(state)
 
         raise RuntimeError(
             "Maximum number of iterations exceeded."
         )
 
-    def _execute_tools(self, tool_calls):
+    def _tools_node(self, state: LangChainAgentState):
         """
-        Executes every tool requested by the LLM and converts
-        the results into ToolMessage objects.
+        Executes all tool calls requested by the language model.
 
-        Returns a list of ToolMessages that can be appended
-        to the conversation history.
+        Each tool result is converted into a ToolMessage and appended
+        to the conversation state.
+
+        Returns:
+            list[ToolMessage]: The ToolMessages created during execution.
         """
 
+        last_ai_message = state.messages[-1]
         tool_messages = []
 
-        for tool_call in tool_calls:
+        print("\nTOOLS NODE")
+
+        for tool_call in last_ai_message.tool_calls:
+            print(
+                f"Executing: {tool_call['name']} "
+                f"{tool_call['args']}"
+            )
+
             tool = TOOLS[tool_call["name"]]
 
             result = tool.invoke(tool_call["args"])
+
+            print("Result:", result)
 
             tool_messages.append(
                 ToolMessage(
@@ -85,5 +124,7 @@ class LangChainAgent:
                     tool_call_id=tool_call["id"],
                 )
             )
+
+        state.add_tool_messages(tool_messages)
 
         return tool_messages
