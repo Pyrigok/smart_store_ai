@@ -1,13 +1,12 @@
 from typing import Annotated, TypedDict
 
 from langchain_core.messages import BaseMessage, ToolMessage
-from langgraph.graph import END, START, StateGraph
+from langgraph.graph import START, StateGraph
 from langgraph.graph.message import add_messages
-from langgraph.prebuilt import ToolNode
+from langgraph.prebuilt import ToolNode, tools_condition
 
-from app.ai.constants import END_NODE, TOOLS_NODE
+from app.ai.constants import TOOLS_NODE
 from app.ai.langchain_agent import LangChainAgent
-from app.ai.router import should_continue
 from app.ai.tools import TOOLS
 
 
@@ -105,11 +104,7 @@ def build_graph():
 
     workflow.add_conditional_edges(
         "llm",
-        should_continue,
-        {
-            TOOLS_NODE: TOOLS_NODE,
-            END_NODE: END,
-        },
+        tools_condition
     )
 
     return workflow.compile()
