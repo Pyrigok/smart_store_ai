@@ -1,67 +1,104 @@
-from typing import TypedDict
+from typing import Annotated, TypedDict
 
-from langchain_core.messages import BaseMessage
-from langgraph.graph import StateGraph, START, END
+from langchain_core.messages import BaseMessage, ToolMessage
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.message import add_messages
+from langgraph.prebuilt import ToolNode
 
 from app.ai.constants import END_NODE, TOOLS_NODE
 from app.ai.langchain_agent import LangChainAgent
-from app.ai.langchain_state import LangChainAgentState
 from app.ai.router import should_continue
+from app.ai.tools import TOOLS
 
 
 class GraphState(TypedDict):
     """
-    Defines the state used by the LangGraph workflow.
+    Defines the shared state of the LangGraph workflow.
 
-    The state contains the complete conversation history
-    shared between the LLM and tool nodes.
+    The messages field stores the complete conversation history.
+    New messages are automatically appended using LangGraph's
+    built-in message reducer.
     """
 
-    messages: list[BaseMessage]
+    messages: Annotated[list[BaseMessage], add_messages]
 
 
 agent = LangChainAgent()
+tool_node = ToolNode(list(TOOLS.values()))
 
 
 def llm_node(state: GraphState):
     """
-    Calls the language model using the current graph state.
+    Calls the language model using the current conversation state.
+
+    The returned AI message is added to the LangGraph state.
     """
 
-    agent_state = LangChainAgentState()
-    agent_state.messages = state["messages"]
+    print("\nLLM NODE")
 
-    agent._call_llm(agent_state)
+    response = agent.model_with_tools.invoke(
+        state["messages"]
+    )
+
+    print("AI tool calls:", response.tool_calls)
 
     return {
-        "messages": agent_state.messages
+        "messages": [response]
     }
 
 
-def tools_node(state: GraphState):
+def old_tools_node(state: GraphState):
     """
-    Executes tool calls using the current graph state.
+    Executes all tool calls requested by the language model.
+
+    Each tool result is converted into a ToolMessage and returned
+    to the LangGraph state.
     """
 
-    agent_state = LangChainAgentState()
-    agent_state.messages = state["messages"]
+    last_message = state["messages"][-1]
 
-    agent._tools_node(agent_state)
+    tool_messages = []
+
+    print("\nTOOLS NODE")
+
+    for tool_call in last_message.tool_calls:
+        print(
+            f"Executing: {tool_call['name']} "
+            f"{tool_call['args']}"
+        )
+
+        tool = TOOLS[tool_call["name"]]
+
+        result = tool.invoke(
+            tool_call["args"]
+        )
+
+        print("Result:", result)
+
+        tool_messages.append(
+            ToolMessage(
+                content=str(result),
+                tool_call_id=tool_call["id"],
+            )
+        )
 
     return {
-        "messages": agent_state.messages
+        "messages": tool_messages
     }
 
 
 def build_graph():
     """
-    Creates and compiles the LangGraph workflow for the AI agent.
+    Creates and compiles the LangGraph workflow.
+
+    The workflow routes execution between the LLM and tools
+    until the router determines that a final answer is ready.
     """
 
     workflow = StateGraph(GraphState)
 
     workflow.add_node("llm", llm_node)
-    workflow.add_node(TOOLS_NODE, tools_node)
+    workflow.add_node(TOOLS_NODE, tool_node)
 
     workflow.add_edge(START, "llm")
     workflow.add_edge(TOOLS_NODE, "llm")

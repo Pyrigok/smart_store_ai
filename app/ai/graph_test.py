@@ -8,7 +8,7 @@ graph = build_graph()
 state = {
     "messages": [
         HumanMessage(
-            content="What can you do?"
+            content="Show me product 2."
         )
     ]
 }
