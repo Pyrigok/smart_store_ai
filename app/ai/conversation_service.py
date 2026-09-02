@@ -3,44 +3,61 @@ from langchain_core.messages import BaseMessage, HumanMessage
 
 class ConversationService:
     """
-    Stores conversation history for a single chat session.
+    Stores conversation history for multiple chat sessions.
 
-    This class is a temporary in-memory implementation used
-    to understand how conversational memory works before
+    Each conversation is identified by a thread_id.
+    This is a temporary in-memory implementation before
     introducing LangGraph MemorySaver.
     """
 
     def __init__(self):
-        self.messages: list[BaseMessage] = []
+        self._threads: dict[str, list[BaseMessage]] = {}
 
-    def add_user_message(self, content: str):
+    def add_user_message(
+        self,
+        thread_id: str,
+        content: str,
+    ):
         """
-        Appends a user message to the conversation history.
+        Adds a user message to a conversation.
         """
 
-        self.messages.append(
+        messages = self._threads.setdefault(thread_id, [])
+
+        messages.append(
             HumanMessage(content=content)
         )
 
-    def update(self, messages: list[BaseMessage]):
+    def get_state(self, thread_id: str):
         """
-        Replaces the conversation history with the latest graph state.
-        """
-
-        self.messages = messages
-
-    def state(self):
-        """
-        Returns a GraphState-compatible dictionary.
+        Returns the current graph state for a conversation.
         """
 
         return {
-            "messages": self.messages
+            "messages": self._threads.setdefault(thread_id, [])
         }
 
-    def clear(self):
+    def update(
+        self,
+        thread_id: str,
+        messages: list[BaseMessage],
+    ):
         """
-        Clears the current conversation history.
+        Saves the updated conversation history.
         """
 
-        self.messages = []
+        self._threads[thread_id] = messages
+
+    def clear(self, thread_id: str):
+        """
+        Clears a conversation.
+        """
+
+        self._threads.pop(thread_id, None)
+
+    def clear_all(self):
+        """
+        Removes every conversation.
+        """
+
+        self._threads.clear()
