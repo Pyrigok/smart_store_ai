@@ -1,5 +1,6 @@
 from langgraph.graph import START, StateGraph
 from langgraph.prebuilt import tools_condition
+from langgraph.checkpoint.memory import MemorySaver
 
 from app.ai.constants import TOOLS_NODE
 from app.ai.graph_state import GraphState
@@ -24,6 +25,7 @@ class GraphBuilder:
         """
 
         self.workflow = StateGraph(GraphState)
+        self.checkpointer = MemorySaver()
 
     def add_nodes(self):
         """
@@ -72,4 +74,4 @@ class GraphBuilder:
         self.add_nodes()
         self.add_edges()
 
-        return self.workflow.compile()
+        return self.workflow.compile(checkpointer=self.checkpointer)

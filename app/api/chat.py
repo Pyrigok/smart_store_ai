@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from langchain_core.messages import HumanMessage
 
 from app.ai.client import client
 from app.ai.schema import function_to_tool
@@ -8,7 +9,6 @@ from app.ai.tools import TOOLS
 from app.schemas import ChatRequest, ChatResponse
 from app.ai.agent import Agent
 
-from app.ai.conversation_service import ConversationService
 from app.ai.graph import build_graph
 
 router = APIRouter()
@@ -16,7 +16,6 @@ service = AIService()
 agent = Agent()
 
 graph = build_graph()
-conversation_service = ConversationService()
 
 
 @router.post(
@@ -161,20 +160,21 @@ async def debug_openai(request: ChatRequest):
 )
 async def agent_chat(request: ChatRequest):
 
-    conversation_service.add_user_message(
-        request.thread_id,
-        request.message,
-    )
+    config = {
+        "configurable": {
+            "thread_id": request.thread_id
+        }
+    }
 
     result = graph.invoke(
-        conversation_service.get_state(
-            request.thread_id
-        )
-    )
-
-    conversation_service.update(
-        request.thread_id,
-        result["messages"],
+        {
+            "messages": [
+                HumanMessage(
+                    content=request.message
+                )
+            ]
+        },
+        config=config,
     )
 
     return ChatResponse(
