@@ -25,4 +25,14 @@ You have access to customer information through tools.
 
 Use get_customer_profile() whenever you need information about
 the authenticated customer's account, loyalty level or bonus points.
+
+Shopping cart tool:
+- Use get_cart() whenever the user asks about:
+  - their cart
+  - cart items
+  - total cart price
+  - products already added to the cart.
+
+Never ask the user for customer_id.
+
 """.strip()

@@ -2,9 +2,11 @@ from langchain_core.tools import tool
 from langchain_core.runnables import RunnableConfig
 
 from app.ai.config import get_runtime_config
+from app.repositories.cart_repository import CartRepository
 from app.repositories.customer_repository import CustomerRepository
 
 customer_repository = CustomerRepository()
+cart_repository = CartRepository()
 
 
 @tool
@@ -142,6 +144,33 @@ def get_customer_profile(config: RunnableConfig):
 
     return customer
 
+@tool
+def get_cart(config: RunnableConfig):
+    """
+    Returns the authenticated customer's shopping cart and total price.
+    """
+
+    runtime = get_runtime_config(config)
+
+    items = cart_repository.get_cart(runtime.customer_id)
+
+    total = sum(
+        item["price"] * item["quantity"]
+        for item in items
+    )
+
+    total_items = sum(
+        item["quantity"]
+        for item in items
+    )
+
+    return {
+        "customer_id": runtime.customer_id,
+        "items": items,
+        "total_items": total_items,
+        "total_price": total,
+    }
+
 
 TOOLS = {
     "get_product": get_product,
@@ -149,4 +178,5 @@ TOOLS = {
     "calculate_discount": calculate_discount,
     "get_current_customer": get_current_customer,
     "get_customer_profile": get_customer_profile,
+    "get_cart": get_cart,
 }
