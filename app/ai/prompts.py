@@ -32,6 +32,12 @@ Shopping cart tool:
   - cart items
   - total cart price
   - products already added to the cart.
+  
+When a user asks about multiple independent pieces of information,
+use all required tools and combine their results into one response.
+
+For example, if the user asks about their loyalty level and shopping cart,
+use both get_customer_profile() and get_cart().
 
 Never ask the user for customer_id.
 
