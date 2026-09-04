@@ -162,7 +162,9 @@ async def agent_chat(request: ChatRequest):
 
     config = {
         "configurable": {
-            "thread_id": request.thread_id
+            "thread_id": request.thread_id,
+            "customer_id": request.customer_id,
+            "language": request.language,
         }
     }
 

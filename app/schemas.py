@@ -11,7 +11,19 @@ class ChatRequest(BaseModel):
         description="Conversation identifier."
     )
 
-    message: str
+    customer_id: int = Field(
+        default=1,
+        description="Authenticated customer identifier."
+    )
+
+    language: str = Field(
+        default="uk",
+        description="Preferred language for the assistant."
+    )
+
+    message: str = Field(
+        description="User message sent to the AI assistant."
+    )
 
 
 class ChatResponse(BaseModel):

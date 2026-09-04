@@ -1,4 +1,21 @@
 from langchain_core.tools import tool
+from langchain_core.runnables import RunnableConfig
+
+from app.ai.config import get_runtime_config
+
+
+@tool
+def get_current_customer(config: RunnableConfig):
+    """
+    Returns information about the authenticated customer.
+    """
+
+    runtime = get_runtime_config(config)
+
+    return {
+        "customer_id": runtime.customer_id,
+        "language": runtime.language,
+    }
 
 
 def get_products():
@@ -102,8 +119,8 @@ def calculate_discount(product_id: int):
 
 
 TOOLS = {
-    # "get_products": get_products,
     "get_product": get_product,
     "check_stock": check_stock,
     "calculate_discount": calculate_discount,
+    "get_current_customer": get_current_customer,
 }
