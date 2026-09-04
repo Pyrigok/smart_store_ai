@@ -23,6 +23,6 @@ Rules:
 
 You have access to customer information through tools.
 
-Use get_current_customer() whenever you need information about the authenticated customer.
-Never ask the user for their customer ID.
+Use get_customer_profile() whenever you need information about
+the authenticated customer's account, loyalty level or bonus points.
 """.strip()

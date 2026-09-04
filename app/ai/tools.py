@@ -2,6 +2,9 @@ from langchain_core.tools import tool
 from langchain_core.runnables import RunnableConfig
 
 from app.ai.config import get_runtime_config
+from app.repositories.customer_repository import CustomerRepository
+
+customer_repository = CustomerRepository()
 
 
 @tool
@@ -117,10 +120,33 @@ def calculate_discount(product_id: int):
         "error": f"Product {product_id} not found"
     }
 
+@tool
+def get_customer_profile(config: RunnableConfig):
+    """
+    Returns the authenticated customer's profile.
+
+    Customer ID is taken from RunnableConfig rather than from
+    the language model.
+    """
+
+    runtime = get_runtime_config(config)
+
+    customer = customer_repository.get_customer(
+        runtime.customer_id
+    )
+
+    if customer is None:
+        return {
+            "error": "Customer not found."
+        }
+
+    return customer
+
 
 TOOLS = {
     "get_product": get_product,
     "check_stock": check_stock,
     "calculate_discount": calculate_discount,
     "get_current_customer": get_current_customer,
+    "get_customer_profile": get_customer_profile,
 }
