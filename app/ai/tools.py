@@ -4,9 +4,14 @@ from langchain_core.runnables import RunnableConfig
 from app.ai.config import get_runtime_config
 from app.repositories.cart_repository import CartRepository
 from app.repositories.customer_repository import CustomerRepository
+from app.services.customer_service import CustomerService
 
 customer_repository = CustomerRepository()
 cart_repository = CartRepository()
+
+customer_service = CustomerService(
+    repository=customer_repository
+)
 
 
 @tool
@@ -130,17 +135,14 @@ def get_customer_profile(config: RunnableConfig):
     Customer ID is taken from RunnableConfig rather than from
     the language model.
     """
-
     runtime = get_runtime_config(config)
 
-    customer = customer_repository.get_customer(
+    customer = customer_service.get_profile(
         runtime.customer_id
     )
 
     if customer is None:
-        return {
-            "error": "Customer not found."
-        }
+        return {"error": "Customer not found."}
 
     return customer
 
