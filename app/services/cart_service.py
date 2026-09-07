@@ -31,9 +31,33 @@ class CartService:
             for item in items
         )
 
+        shipping_price = self._calculate_shipping(
+            total_price
+        )
+
+        grand_total = total_price + shipping_price
+
         return {
             "customer_id": customer_id,
             "items": items,
             "total_items": total_items,
             "total_price": total_price,
+            "shipping_price": shipping_price,
+            "grand_total": grand_total,
         }
+
+    def _calculate_shipping(
+            self,
+            total_price: float,
+    ) -> float:
+        """
+        Calculates shipping cost.
+        """
+
+        if total_price == 0:
+            return 0
+
+        if total_price >= 2000:
+            return 0
+
+        return 15
