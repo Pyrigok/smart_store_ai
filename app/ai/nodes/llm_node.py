@@ -1,19 +1,20 @@
 from langchain_core.messages import SystemMessage
+from langchain_core.messages.utils import (
+    trim_messages,
+    count_tokens_approximately,
+)
 from langchain_core.runnables import RunnableConfig
 
+from app.ai.config import get_runtime_config
 from app.ai.graph_state import GraphState
 from app.ai.langchain_agent import LangChainAgent
 from app.ai.prompts import STORE_AGENT_PROMPT
-from app.ai.config import get_runtime_config
 
 
 agent = LangChainAgent()
 
 
-def llm_node(
-    state: GraphState,
-    config: RunnableConfig,
-):
+def llm_node(state: GraphState, config: RunnableConfig):
     print("\nLLM NODE")
 
     runtime_config = get_runtime_config(config)
@@ -35,26 +36,32 @@ def llm_node(
     Do not switch languages unless the user explicitly asks you to.
     """
 
+    messages = trim_messages(
+        state["messages"],
+        strategy="last",
+        token_counter=count_tokens_approximately,
+        max_tokens=2000,
+        start_on="human",
+        end_on=("human", "tool"),
+    )
+
     messages = [
         SystemMessage(content=system_prompt),
-        *state["messages"],
+        *messages,
     ]
 
-    print("\nCONFIG:")
-    print(config)
-
-    print("\nConversation history:")
+    print("\nConversation history sent to LLM:")
 
     for index, message in enumerate(messages, start=1):
         print(
-            f"{index}. {message.__class__.__name__}: "
+            f"{index}. "
+            f"{message.__class__.__name__}: "
             f"{message.content}"
         )
+    print("\n History end.")
 
     response = agent.model_with_tools.invoke(messages)
 
     print("AI tool calls:", response.tool_calls)
 
-    return {
-        "messages": [response]
-    }
+    return {"messages": [response]}

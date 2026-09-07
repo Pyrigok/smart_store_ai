@@ -25,6 +25,8 @@ class GraphBuilder:
         """
 
         self.workflow = StateGraph(GraphState)
+
+        # Stores conversation history between graph executions.
         self.checkpointer = MemorySaver()
 
     def add_nodes(self):
