@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, AIMessage
 
 from app.ai.client import client
 from app.ai.schema import function_to_tool
@@ -179,6 +179,19 @@ async def agent_chat(request: ChatRequest):
         config=config,
     )
 
+    def get_last_ai_message(messages):
+        """
+        Returns the last AIMessage from the conversation history.
+        """
+
+        for message in reversed(messages):
+            if isinstance(message, AIMessage):
+                return message
+
+        raise RuntimeError("AIMessage not found.")
+
+    last_ai = get_last_ai_message(result["messages"])
+
     return ChatResponse(
-        response=result["messages"][-1].content
+        response=last_ai.content
     )

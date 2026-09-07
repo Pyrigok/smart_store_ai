@@ -43,6 +43,14 @@ def llm_node(
     print("\nCONFIG:")
     print(config)
 
+    print("\nConversation history:")
+
+    for index, message in enumerate(messages, start=1):
+        print(
+            f"{index}. {message.__class__.__name__}: "
+            f"{message.content}"
+        )
+
     response = agent.model_with_tools.invoke(messages)
 
     print("AI tool calls:", response.tool_calls)
