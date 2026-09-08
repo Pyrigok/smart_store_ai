@@ -1,9 +1,12 @@
 from app.ai.graph_builder import GraphBuilder
 
 
+_graph = GraphBuilder().build()
+
+
 def build_graph():
     """
-    Builds and returns the compiled AI agent graph.
+    Returns the shared compiled AI agent graph.
     """
 
-    return GraphBuilder().build()
+    return _graph
