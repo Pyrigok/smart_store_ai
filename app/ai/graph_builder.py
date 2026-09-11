@@ -1,6 +1,7 @@
 from langgraph.graph import START, StateGraph
 from langgraph.prebuilt import tools_condition
-from langgraph.checkpoint.memory import MemorySaver
+
+from app.ai.checkpointer_manager import checkpointer_manager
 
 from app.ai.constants import TOOLS_NODE
 from app.ai.graph_state import GraphState
@@ -27,7 +28,7 @@ class GraphBuilder:
         self.workflow = StateGraph(GraphState)
 
         # Stores conversation history between graph executions.
-        self.checkpointer = MemorySaver()
+        self.checkpointer = checkpointer_manager.get()
 
     def add_nodes(self):
         """
