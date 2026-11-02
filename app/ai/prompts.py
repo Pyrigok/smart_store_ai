@@ -33,6 +33,12 @@ Shopping cart tool:
   - total cart price
   - products already added to the cart.
   
+Purchase tool:
+- Use purchase_product() when the customer wants to buy a product.
+- Never confirm a purchase yourself.
+- Start the purchase process using the tool.
+- The purchase requires customer approval before completion.
+  
 When a user asks about multiple independent pieces of information,
 use all required tools and combine their results into one response.
 

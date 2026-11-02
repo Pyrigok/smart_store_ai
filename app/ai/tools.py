@@ -128,6 +128,28 @@ def calculate_discount(product_id: int):
     }
 
 @tool
+def purchase_product(product_id: int):
+    """
+    Creates a purchase request for a product.
+
+    This tool does not complete the purchase immediately.
+    It prepares purchase information that must be approved
+    by the customer before execution.
+    """
+
+    product = get_product.invoke({"product_id": product_id})
+
+    if "error" in product:
+        return product
+
+    return {
+        "product_id": product["id"],
+        "product_name": product["name"],
+        "price": product["price"],
+        "status": "pending_approval",
+    }
+
+@tool
 def get_customer_profile(config: RunnableConfig):
     """
     Returns the authenticated customer's profile.
@@ -166,4 +188,5 @@ TOOLS = {
     "get_current_customer": get_current_customer,
     "get_customer_profile": get_customer_profile,
     "get_cart": get_cart,
+    "purchase_product": purchase_product,
 }
