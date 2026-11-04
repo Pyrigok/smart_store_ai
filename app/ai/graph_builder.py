@@ -1,7 +1,7 @@
 from langchain_core.messages import AIMessage
 from langgraph.graph import START, END, StateGraph
 
-from app.ai.checkpointer_manager import checkpointer_manager
+# from app.ai.checkpointer_manager import checkpointer_manager
 from app.ai.constants import TOOLS_NODE
 from app.ai.graph_state import GraphState
 from app.ai.nodes.llm_node import llm_node
@@ -48,15 +48,22 @@ class GraphBuilder:
     and compiling the final executable graph.
     It does not execute the agent and does not contain business logic.
     """
+    #
+    # def __init__(self):
+    #     """
+    #     Initializes a new LangGraph workflow.
+    #     """
+    #     self.workflow = StateGraph(GraphState)
+    #
+    #     # Stores conversation history between graph executions.
+    #     self.checkpointer = checkpointer_manager.get()
 
-    def __init__(self):
+    def __init__(self, checkpointer):
         """
         Initializes a new LangGraph workflow.
         """
         self.workflow = StateGraph(GraphState)
-
-        # Stores conversation history between graph executions.
-        self.checkpointer = checkpointer_manager.get()
+        self.checkpointer = checkpointer
 
     def add_nodes(self):
         """

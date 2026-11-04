@@ -14,7 +14,7 @@ from app.ai.prompts import STORE_AGENT_PROMPT
 agent = LangChainAgent()
 
 
-def llm_node(state: GraphState, config: RunnableConfig):
+async def llm_node(state: GraphState, config: RunnableConfig):
     print("\nLLM NODE")
 
     runtime_config = get_runtime_config(config)
@@ -60,7 +60,13 @@ def llm_node(state: GraphState, config: RunnableConfig):
         )
     print("\n History end.")
 
-    response = agent.model_with_tools.invoke(messages)
+    response = None
+
+    async for chunk in agent.model_with_tools.astream(messages):
+        if response is None:
+            response = chunk
+        else:
+            response += chunk
 
     print("AI tool calls:", response.tool_calls)
 
