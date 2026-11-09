@@ -1,6 +1,9 @@
-from fastapi import APIRouter
-from langchain_core.messages import AIMessage, HumanMessage
+from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
+import json
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
 from langgraph.types import Command
+
 
 from app.ai.graph import build_graph
 from app.ai.memory_service import MemoryService
@@ -45,18 +48,149 @@ async def agent_chat(request: ChatRequest):
     )
 
     # Check whether the graph was interrupted.
-    interrupts = result.get("__interrupt__", [])
+    state = await graph.aget_state(config)
 
-    if interrupts:
-        return ChatResponse(
-            interrupt=interrupts[0].value
+    has_interrupt = False
+
+    for task in state.tasks:
+        for interrupt in task.interrupts:
+            has_interrupt = True
+
+            yield (
+                f"event: interrupt\n"
+                f"data: {json.dumps(interrupt.value, ensure_ascii=False)}\n\n"
+            )
+
+    # Notify the client that the stream has finished.
+    status = "interrupted" if has_interrupt else "completed"
+
+    yield (
+        f"event: done\n"
+        f"data: {json.dumps({'status': status}, ensure_ascii=False)}\n\n"
+    )
+
+
+@router.post("/agent/stream")
+async def agent_chat_stream(
+    request: ChatRequest,
+    http_request: Request,
+):
+    graph = http_request.app.state.async_graph
+
+    config = {
+        "configurable": {
+            "thread_id": request.thread_id,
+            "customer_id": request.customer_id,
+            "language": request.language,
+        }
+    }
+
+    async def generate():
+        async for message_chunk, metadata in graph.astream(
+            {
+                "messages": [
+                    HumanMessage(content=request.message)
+                ]
+            },
+            config=config,
+            stream_mode="messages",
+        ):
+            if isinstance(message_chunk, AIMessageChunk):
+                if message_chunk.tool_call_chunks:
+                    continue
+
+                content = message_chunk.content
+
+                if isinstance(content, str) and content:
+                    yield (
+                        f"data: {json.dumps({'content': content}, ensure_ascii=False)}\n\n"
+                    )
+        # Check whether the graph was interrupted.
+        state = await graph.aget_state(config)
+
+        has_interrupt = False
+
+        for task in state.tasks:
+            for interrupt in task.interrupts:
+                has_interrupt = True
+
+                yield (
+                    f"event: interrupt\n"
+                    f"data: {json.dumps(interrupt.value, ensure_ascii=False)}\n\n"
+                )
+
+        # Notify the client that the stream has finished.
+        status = "interrupted" if has_interrupt else "completed"
+
+        yield (
+            f"event: done\n"
+            f"data: {json.dumps({'status': status}, ensure_ascii=False)}\n\n"
         )
 
-    last_ai = get_last_ai_message(result["messages"])
-
-    return ChatResponse(
-        response=last_ai.content
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
     )
+
+
+@router.post("/agent/stream/resume")
+async def resume_agent_stream(
+    request: ResumeRequest,
+    http_request: Request,
+):
+    graph = http_request.app.state.async_graph
+
+    config = {
+        "configurable": {
+            "thread_id": request.thread_id,
+            "customer_id": request.customer_id,
+            "language": request.language,
+        }
+    }
+
+    async def generate():
+        async for message_chunk, metadata in graph.astream(
+            Command(resume=request.approved),
+            config=config,
+            stream_mode="messages",
+        ):
+            if isinstance(message_chunk, AIMessageChunk):
+                if message_chunk.tool_call_chunks:
+                    continue
+
+                content = message_chunk.content
+
+                if isinstance(content, str) and content:
+                    yield (
+                        f"data: {json.dumps({'content': content}, ensure_ascii=False)}\n\n"
+                    )
+
+        # Check whether the graph was interrupted again.
+        state = await graph.aget_state(config)
+
+        has_interrupt = False
+
+        for task in state.tasks:
+            for interrupt in task.interrupts:
+                has_interrupt = True
+
+                yield (
+                    f"event: interrupt\n"
+                    f"data: {json.dumps(interrupt.value, ensure_ascii=False)}\n\n"
+                )
+
+        status = "interrupted" if has_interrupt else "completed"
+
+        yield (
+            f"event: done\n"
+            f"data: {json.dumps({'status': status}, ensure_ascii=False)}\n\n"
+        )
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+    )
+
 
 @router.get("/agent/history/{thread_id}")
 async def get_history(thread_id: str):

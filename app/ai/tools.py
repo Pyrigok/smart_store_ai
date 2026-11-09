@@ -130,13 +130,11 @@ def calculate_discount(product_id: int):
 @tool
 def purchase_product(product_id: int):
     """
-    Creates a purchase request for a product.
+    Processes a purchase request after customer approval.
 
-    This tool does not complete the purchase immediately.
-    It prepares purchase information that must be approved
-    by the customer before execution.
+    This is currently a demo implementation.
+    It does not perform an actual payment or create an order.
     """
-
     product = get_product.invoke({"product_id": product_id})
 
     if "error" in product:
@@ -146,8 +144,11 @@ def purchase_product(product_id: int):
         "product_id": product["id"],
         "product_name": product["name"],
         "price": product["price"],
-        "status": "pending_approval",
+        "status": "approved",
+        "message": "Customer approved the purchase request. "
+                   "No actual payment or order was created.",
     }
+
 
 @tool
 def get_customer_profile(config: RunnableConfig):
