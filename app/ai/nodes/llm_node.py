@@ -50,16 +50,6 @@ async def llm_node(state: GraphState, config: RunnableConfig):
         *messages,
     ]
 
-    print("\nConversation history sent to LLM:")
-
-    for index, message in enumerate(messages, start=1):
-        print(
-            f"{index}. "
-            f"{message.__class__.__name__}: "
-            f"{message.content}"
-        )
-    print("\n History end.")
-
     response = None
 
     async for chunk in agent.model_with_tools.astream(messages):

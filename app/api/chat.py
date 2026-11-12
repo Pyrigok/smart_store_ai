@@ -3,9 +3,8 @@ import logging
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 import json
-from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from langgraph.types import Command
-
 
 from app.ai.graph import build_graph
 from app.ai.memory_service import MemoryService
@@ -47,12 +46,110 @@ def get_last_ai_message(messages):
     raise RuntimeError("AIMessage not found.")
 
 
+def get_task_messages(task_data: dict) -> list:
+    """Extract messages from a LangGraph task input or result."""
+    if not isinstance(task_data, dict):
+        return []
+
+    messages = task_data.get("messages", [])
+
+    return messages if isinstance(messages, list) else []
+
+
+async def stream_graph_events(graph, graph_input: dict, config: dict):
+    """
+    Stream agent events and convert LangGraph output into SSE events.
+
+    Messages mode provides text chunks and metadata.
+    Tasks mode provides tool execution lifecycle events.
+    """
+    emitted_metadata = set()
+
+    async for mode, event in graph.astream(
+        graph_input,
+        config=config,
+        stream_mode=["messages", "tasks"],
+    ):
+        if mode == "messages":
+            message_chunk, metadata = event
+
+            # Emit metadata once for each node/step combination.
+            if isinstance(metadata, dict):
+                metadata_payload = {
+                    "thread_id": metadata.get("thread_id", config["configurable"]["thread_id"]),
+                    "node": metadata.get("langgraph_node"),
+                    "step": metadata.get("langgraph_step"),
+                }
+
+                metadata_key = (
+                    metadata_payload["thread_id"],
+                    metadata_payload["node"],
+                    metadata_payload["step"],
+                )
+
+                if metadata_key not in emitted_metadata:
+                    emitted_metadata.add(metadata_key)
+
+                    yield format_sse_event(
+                        metadata_payload,
+                        event="metadata",
+                    )
+
+            # Stream only actual assistant text.
+            if isinstance(message_chunk, AIMessageChunk):
+                content = message_chunk.content
+
+                if isinstance(content, str) and content:
+                    yield format_sse_event(
+                        {"content": content},
+                        event="message",
+                    )
+
+        elif mode == "tasks":
+            # We are interested only in the ToolNode lifecycle.
+            if event.get("name") != "tools":
+                continue
+
+            # ToolNode started: inspect the tool calls it received.
+            if "input" in event:
+                messages = get_task_messages(event["input"])
+
+                # Only the latest AIMessage contains the current tool calls.
+                for message in reversed(messages):
+                    if isinstance(message, AIMessage):
+                        for tool_call in message.tool_calls:
+                            yield format_sse_event(
+                                {
+                                    "tool_call_id": tool_call["id"],
+                                    "name": tool_call["name"],
+                                    "arguments": tool_call["args"],
+                                },
+                                event="tool_start",
+                            )
+
+                        break
+
+            # ToolNode completed: extract its ToolMessage results.
+            if "result" in event:
+                messages = get_task_messages(event["result"])
+
+                for message in messages:
+                    if isinstance(message, ToolMessage):
+                        yield format_sse_event(
+                            {
+                                "tool_call_id": message.tool_call_id,
+                                "name": message.name,
+                                "content": message.content,
+                            },
+                            event="tool_result",
+                        )
+
+
 @router.post(
     "/agent",
     response_model=ChatResponse,
 )
 async def agent_chat(request: ChatRequest):
-
     config = {
         "configurable": {
             "thread_id": request.thread_id,
@@ -70,26 +167,17 @@ async def agent_chat(request: ChatRequest):
         config=config,
     )
 
-    # Check whether the graph was interrupted.
-    state = await graph.aget_state(config)
+    interrupts = result.get("__interrupt__", [])
 
-    has_interrupt = False
+    if interrupts:
+        return ChatResponse(
+            interrupt=interrupts[0].value
+        )
 
-    for task in state.tasks:
-        for interrupt in task.interrupts:
-            has_interrupt = True
+    last_ai = get_last_ai_message(result["messages"])
 
-            yield (
-                f"event: interrupt\n"
-                f"data: {json.dumps(interrupt.value, ensure_ascii=False)}\n\n"
-            )
-
-    # Notify the client that the stream has finished.
-    status = "interrupted" if has_interrupt else "completed"
-
-    yield (
-        f"event: done\n"
-        f"data: {json.dumps({'status': status}, ensure_ascii=False)}\n\n"
+    return ChatResponse(
+        response=last_ai.content
     )
 
 
@@ -110,23 +198,16 @@ async def agent_chat_stream(
 
     async def generate():
         try:
-            async for message_chunk, metadata in graph.astream(
+            async for sse_event in stream_graph_events(
+                    graph,
                     {
                         "messages": [
                             HumanMessage(content=request.message)
                         ]
                     },
-                    config=config,
-                    stream_mode="messages",
+                    config,
             ):
-                if isinstance(message_chunk, AIMessageChunk):
-                    if message_chunk.tool_call_chunks:
-                        continue
-
-                    content = message_chunk.content
-
-                    if isinstance(content, str) and content:
-                        yield format_sse_event({"content": content})
+                yield sse_event
 
             # Check whether the graph was interrupted.
             state = await graph.aget_state(config)
@@ -137,11 +218,17 @@ async def agent_chat_stream(
                 for interrupt in task.interrupts:
                     has_interrupt = True
 
-                    yield format_sse_event(interrupt.value, event="interrupt")
+                    yield format_sse_event(
+                        interrupt.value,
+                        event="interrupt",
+                    )
 
             status = "interrupted" if has_interrupt else "completed"
 
-            yield format_sse_event({"status": status}, event="done")
+            yield format_sse_event(
+                {"status": status},
+                event="done",
+            )
 
         except Exception:
             logger.exception("Error during agent SSE streaming")
@@ -179,19 +266,12 @@ async def resume_agent_stream(
 
     async def generate():
         try:
-            async for message_chunk, metadata in graph.astream(
-                    Command(resume=request.approved),
-                    config=config,
-                    stream_mode="messages",
+            async for sse_event in stream_graph_events(
+                graph,
+                Command(resume=request.approved),
+                config,
             ):
-                if isinstance(message_chunk, AIMessageChunk):
-                    if message_chunk.tool_call_chunks:
-                        continue
-
-                    content = message_chunk.content
-
-                    if isinstance(content, str) and content:
-                        yield format_sse_event({"content": content})
+                yield sse_event
 
             # Check whether the graph was interrupted again.
             state = await graph.aget_state(config)
