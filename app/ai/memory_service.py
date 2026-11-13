@@ -77,14 +77,16 @@ class MemoryService:
     def get_messages(cls, thread_id: str):
         """
         Returns messages from the latest checkpoint.
-        """
 
+        Returns an empty list when the thread has no checkpoints
+        or does not contain messages.
+        """
         snapshot = cls.get_latest_checkpoint(thread_id)
 
         if snapshot is None:
             return []
 
-        return snapshot.values["messages"]
+        return snapshot.values.get("messages", [])
 
     @classmethod
     def get_metadata(cls, thread_id: str):

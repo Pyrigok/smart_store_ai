@@ -1,21 +1,58 @@
+
+import json
 import logging
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-import json
-from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    AIMessageChunk,
+    HumanMessage,
+    ToolMessage,
+)
 from langgraph.types import Command
 
 from app.ai.graph import build_graph
 from app.ai.memory_service import MemoryService
+from app.dependencies import get_current_customer
 from app.schemas import ChatRequest, ChatResponse, ResumeRequest
+
 
 router = APIRouter()
 graph = build_graph()
 logger = logging.getLogger(__name__)
 
 
-def format_sse_event(data: dict, event: str | None = None) -> str:
+def build_graph_config(
+    request: ChatRequest | ResumeRequest,
+    current_customer: dict,
+) -> dict:
+    """
+    Builds LangGraph configuration using the authenticated customer ID.
+
+    Namespaces thread IDs to prevent customers from accessing
+    each other's conversation checkpoints.
+    """
+    customer_id = current_customer["id"]
+
+    internal_thread_id = (
+        f"customer-{customer_id}:{request.thread_id}"
+    )
+
+    return {
+        "configurable": {
+            "thread_id": internal_thread_id,
+            "customer_id": customer_id,
+            "language": request.language,
+            "public_thread_id": request.thread_id,
+        }
+    }
+
+
+def format_sse_event(
+    data: dict,
+    event: str | None = None,
+) -> str:
     """
     Formats data into a Server-Sent Event (SSE) message.
 
@@ -38,7 +75,6 @@ def get_last_ai_message(messages):
     """
     Returns the last AIMessage from the conversation history.
     """
-
     for message in reversed(messages):
         if isinstance(message, AIMessage):
             return message
@@ -56,7 +92,27 @@ def get_task_messages(task_data: dict) -> list:
     return messages if isinstance(messages, list) else []
 
 
-async def stream_graph_events(graph, graph_input: dict, config: dict):
+def has_pending_interrupt(snapshot) -> bool:
+    """
+    Checks whether a conversation has an unresolved LangGraph interrupt.
+
+    Returns False when the thread does not exist or has no pending
+    interruption.
+    """
+    if snapshot is None:
+        return False
+
+    return any(
+        task.interrupts
+        for task in snapshot.tasks
+    )
+
+
+async def stream_graph_events(
+    graph,
+    graph_input: dict,
+    config: dict,
+):
     """
     Stream agent events and convert LangGraph output into SSE events.
 
@@ -76,7 +132,10 @@ async def stream_graph_events(graph, graph_input: dict, config: dict):
             # Emit metadata once for each node/step combination.
             if isinstance(metadata, dict):
                 metadata_payload = {
-                    "thread_id": metadata.get("thread_id", config["configurable"]["thread_id"]),
+                    "thread_id": config["configurable"].get(
+                        "public_thread_id",
+                        config["configurable"]["thread_id"],
+                    ),
                     "node": metadata.get("langgraph_node"),
                     "step": metadata.get("langgraph_step"),
                 }
@@ -114,7 +173,7 @@ async def stream_graph_events(graph, graph_input: dict, config: dict):
             if "input" in event:
                 messages = get_task_messages(event["input"])
 
-                # Only the latest AIMessage contains the current tool calls.
+                # Only the latest AIMessage contains current tool calls.
                 for message in reversed(messages):
                     if isinstance(message, AIMessage):
                         for tool_call in message.tool_calls:
@@ -149,14 +208,17 @@ async def stream_graph_events(graph, graph_input: dict, config: dict):
     "/agent",
     response_model=ChatResponse,
 )
-async def agent_chat(request: ChatRequest):
-    config = {
-        "configurable": {
-            "thread_id": request.thread_id,
-            "customer_id": request.customer_id,
-            "language": request.language,
-        }
-    }
+async def agent_chat(
+    request: ChatRequest,
+    current_customer: dict = Depends(get_current_customer),
+):
+    """
+    Processes a regular AI assistant request.
+    """
+    config = build_graph_config(
+        request,
+        current_customer,
+    )
 
     result = graph.invoke(
         {
@@ -185,27 +247,28 @@ async def agent_chat(request: ChatRequest):
 async def agent_chat_stream(
     request: ChatRequest,
     http_request: Request,
+    current_customer: dict = Depends(get_current_customer),
 ):
+    """
+    Streams the AI assistant response and tool lifecycle events.
+    """
     graph = http_request.app.state.async_graph
 
-    config = {
-        "configurable": {
-            "thread_id": request.thread_id,
-            "customer_id": request.customer_id,
-            "language": request.language,
-        }
-    }
+    config = build_graph_config(
+        request,
+        current_customer,
+    )
 
     async def generate():
         try:
             async for sse_event in stream_graph_events(
-                    graph,
-                    {
-                        "messages": [
-                            HumanMessage(content=request.message)
-                        ]
-                    },
-                    config,
+                graph,
+                {
+                    "messages": [
+                        HumanMessage(content=request.message)
+                    ]
+                },
+                config,
             ):
                 yield sse_event
 
@@ -253,16 +316,27 @@ async def agent_chat_stream(
 async def resume_agent_stream(
     request: ResumeRequest,
     http_request: Request,
+    current_customer: dict = Depends(get_current_customer),
 ):
+    """
+    Resumes an interrupted asynchronous agent execution.
+
+    Only conversations with a pending interrupt can be resumed.
+    """
     graph = http_request.app.state.async_graph
 
-    config = {
-        "configurable": {
-            "thread_id": request.thread_id,
-            "customer_id": request.customer_id,
-            "language": request.language,
-        }
-    }
+    config = build_graph_config(
+        request,
+        current_customer,
+    )
+
+    snapshot = await graph.aget_state(config)
+
+    if not has_pending_interrupt(snapshot):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No pending interruption found for this conversation.",
+        )
 
     async def generate():
         try:
@@ -273,7 +347,6 @@ async def resume_agent_stream(
             ):
                 yield sse_event
 
-            # Check whether the graph was interrupted again.
             state = await graph.aget_state(config)
 
             has_interrupt = False
@@ -287,15 +360,19 @@ async def resume_agent_stream(
                         event="interrupt",
                     )
 
-            status = "interrupted" if has_interrupt else "completed"
+            result_status = (
+                "interrupted" if has_interrupt else "completed"
+            )
 
             yield format_sse_event(
-                {"status": status},
+                {"status": result_status},
                 event="done",
             )
 
         except Exception:
-            logger.exception("Error during agent SSE resume streaming")
+            logger.exception(
+                "Error during agent SSE resume streaming"
+            )
 
             yield format_sse_event(
                 {"message": "Не вдалося обробити запит"},
@@ -314,12 +391,18 @@ async def resume_agent_stream(
 
 
 @router.get("/agent/history/{thread_id}")
-async def get_history(thread_id: str):
+async def get_history(
+    thread_id: str,
+    current_customer: dict = Depends(get_current_customer),
+):
     """
-    Returns conversation history for a thread.
+    Returns conversation history for the authenticated customer.
     """
+    internal_thread_id = (
+        f"customer-{current_customer['id']}:{thread_id}"
+    )
 
-    messages = MemoryService.get_messages(thread_id)
+    messages = MemoryService.get_messages(internal_thread_id)
 
     history = []
 
@@ -338,21 +421,41 @@ async def get_history(thread_id: str):
 
 
 @router.get("/agent/thread/{thread_id}")
-async def get_thread_info(thread_id: str):
+async def get_thread_info(
+    thread_id: str,
+    current_customer: dict = Depends(get_current_customer),
+):
+    """
+    Returns metadata for the authenticated customer's thread.
+    """
+    internal_thread_id = (
+        f"customer-{current_customer['id']}:{thread_id}"
+    )
 
-    metadata = MemoryService.get_metadata(thread_id)
+    metadata = MemoryService.get_metadata(internal_thread_id)
 
     return {
         "thread_id": thread_id,
-        "messages_count": MemoryService.messages_count(thread_id),
+        "messages_count": MemoryService.messages_count(
+            internal_thread_id
+        ),
         "metadata": metadata,
     }
 
 
 @router.get("/agent/checkpoints/{thread_id}")
-async def get_checkpoints(thread_id: str):
+async def get_checkpoints(
+    thread_id: str,
+    current_customer: dict = Depends(get_current_customer),
+):
+    """
+    Returns checkpoint history for the authenticated customer's thread.
+    """
+    internal_thread_id = (
+        f"customer-{current_customer['id']}:{thread_id}"
+    )
 
-    history = MemoryService.get_history(thread_id)
+    history = MemoryService.get_history(internal_thread_id)
 
     return [
         {
@@ -363,26 +466,38 @@ async def get_checkpoints(thread_id: str):
         for snapshot in history
     ]
 
+
 @router.post(
     "/agent/resume",
     response_model=ChatResponse,
 )
-async def resume_agent(request: ResumeRequest):
+async def resume_agent(
+    request: ResumeRequest,
+    current_customer: dict = Depends(get_current_customer),
+):
+    """
+    Resumes an interrupted synchronous agent execution.
 
-    config = {
-        "configurable": {
-            "thread_id": request.thread_id,
-            "customer_id": request.customer_id,
-            "language": request.language,
-        }
-    }
+    Only conversations with a pending interrupt can be resumed.
+    """
+    config = build_graph_config(
+        request,
+        current_customer,
+    )
+
+    snapshot = graph.get_state(config)
+
+    if not has_pending_interrupt(snapshot):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No pending interruption found for this conversation.",
+        )
 
     result = graph.invoke(
         Command(resume=request.approved),
         config=config,
     )
 
-    # Check whether the graph was interrupted again.
     interrupts = result.get("__interrupt__", [])
 
     if interrupts:

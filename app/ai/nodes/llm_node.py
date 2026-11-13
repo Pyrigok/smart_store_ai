@@ -1,3 +1,4 @@
+
 from langchain_core.messages import SystemMessage
 from langchain_core.messages.utils import (
     trim_messages,
@@ -14,17 +15,14 @@ from app.ai.prompts import STORE_AGENT_PROMPT
 agent = LangChainAgent()
 
 
-async def llm_node(state: GraphState, config: RunnableConfig):
-    print("\nLLM NODE")
+def _prepare_messages(state: GraphState, config: RunnableConfig):
+    """
+    Builds the message list sent to the language model.
 
+    Adds the system prompt with the customer's preferred language
+    and trims the conversation history to fit the token limit.
+    """
     runtime_config = get_runtime_config(config)
-
-    print(
-        f"\nLLM NODE | "
-        f"Thread: {runtime_config.thread_id} | "
-        f"Customer: {runtime_config.customer_id} | "
-        f"Language: {runtime_config.language}"
-    )
 
     system_prompt = f"""
     {STORE_AGENT_PROMPT}
@@ -45,10 +43,58 @@ async def llm_node(state: GraphState, config: RunnableConfig):
         end_on=("human", "tool"),
     )
 
-    messages = [
+    return [
         SystemMessage(content=system_prompt),
         *messages,
     ]
+
+
+def sync_llm_node(state: GraphState, config: RunnableConfig):
+    """
+    Executes the LLM node synchronously.
+
+    Used by the synchronous graph and invokes the model with
+    the standard synchronous invoke() method.
+    """
+    print("\nLLM NODE (SYNC)")
+
+    runtime_config = get_runtime_config(config)
+
+    print(
+        f"\nLLM NODE | "
+        f"Thread: {runtime_config.thread_id} | "
+        f"Customer: {runtime_config.customer_id} | "
+        f"Language: {runtime_config.language}"
+    )
+
+    messages = _prepare_messages(state, config)
+
+    response = agent.model_with_tools.invoke(messages)
+
+    print("AI tool calls:", response.tool_calls)
+
+    return {"messages": [response]}
+
+
+async def llm_node(state: GraphState, config: RunnableConfig):
+    """
+    Executes the LLM node asynchronously.
+
+    Used by the asynchronous graph and invokes the model through
+    astream(), allowing the graph to stream model output.
+    """
+    print("\nLLM NODE (ASYNC)")
+
+    runtime_config = get_runtime_config(config)
+
+    print(
+        f"\nLLM NODE | "
+        f"Thread: {runtime_config.thread_id} | "
+        f"Customer: {runtime_config.customer_id} | "
+        f"Language: {runtime_config.language}"
+    )
+
+    messages = _prepare_messages(state, config)
 
     response = None
 

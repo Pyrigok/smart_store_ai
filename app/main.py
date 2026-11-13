@@ -1,3 +1,4 @@
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -5,16 +6,17 @@ from fastapi import FastAPI
 from app.ai.checkpointer_manager import checkpointer_manager
 from app.ai.async_checkpointer_manager import async_checkpointer_manager
 from app.ai.async_graph import build_async_graph
-from app.api.chat import router
+from app.api.auth import router as auth_router
+from app.api.chat import router as chat_router
+from app.api.health import router as health_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await async_checkpointer_manager.get()
-
-    app.state.async_graph = await build_async_graph()
-
     try:
+        await async_checkpointer_manager.get()
+        app.state.async_graph = await build_async_graph()
+
         yield
     finally:
         app.state.async_graph = None
@@ -25,4 +27,6 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
-app.include_router(router)
+app.include_router(auth_router)
+app.include_router(chat_router)
+app.include_router(health_router)
