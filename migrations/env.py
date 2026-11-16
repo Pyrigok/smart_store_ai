@@ -7,7 +7,8 @@ from alembic import context
 
 from app.database import Base
 from app.settings import settings
-from app.models.customer import Customer
+# Import models so they are registered in Base.metadata.
+from app.models import CartItem, Customer
 
 
 config = context.config
