@@ -194,13 +194,20 @@ async def stream_graph_events(
 
                 for message in messages:
                     if isinstance(message, ToolMessage):
+                        event_name = (
+                            "tool_error"
+                            if message.status == "error"
+                            else "tool_result"
+                        )
+
                         yield format_sse_event(
                             {
                                 "tool_call_id": message.tool_call_id,
                                 "name": message.name,
                                 "content": message.content,
+                                "status": message.status,
                             },
-                            event="tool_result",
+                            event=event_name,
                         )
 
 

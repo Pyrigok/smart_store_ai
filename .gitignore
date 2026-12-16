@@ -1,9 +1,9 @@
-
-.idea/
-
 # Python cache
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Virtual environment
 venv/
@@ -11,4 +11,18 @@ venv/
 
 # Environment variables
 .env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+
+# Local commands
 .commands
+
+# Secrets
+alertmanager.yml

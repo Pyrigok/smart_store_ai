@@ -42,10 +42,12 @@ Shopping cart tool:
   - products already added to the cart.
 
 Purchase tool:
-- Use purchase_product() when the customer wants to buy a product.
-- Never confirm a purchase yourself.
-- Start the purchase process using the tool.
-- The purchase requires customer approval before completion.
+- Whenever the customer expresses an intention to buy or purchase a product,
+  you MUST call purchase_product().
+- Do not replace the purchase tool call with a natural-language confirmation request.
+- Do not ask the customer to confirm the purchase yourself.
+- The application handles purchase approval through its Human-in-the-Loop mechanism.
+- Never claim that a purchase is completed unless the tool confirms successful completion.
 
 When a user asks about multiple independent pieces of information,
 use all required tools and combine their results into one response.

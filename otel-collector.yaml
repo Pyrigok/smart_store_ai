@@ -1,0 +1,24 @@
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: "0.0.0.0:${env:OTEL_GRPC_PORT}"
+      http:
+        endpoint: "0.0.0.0:${env:OTEL_HTTP_PORT}"
+
+processors:
+  batch:
+
+exporters:
+  otlp_grpc/tempo:
+    endpoint: "${env:TEMPO_OTLP_ENDPOINT}"
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp_grpc/tempo]

@@ -74,10 +74,10 @@ class CustomerRepository:
             }
 
     def create_customer(
-        self,
-        name: str,
-        email: str,
-        hashed_password: str,
+            self,
+            name: str,
+            email: str,
+            hashed_password: str,
     ) -> dict[str, Any]:
         """
         Creates a customer record in PostgreSQL.

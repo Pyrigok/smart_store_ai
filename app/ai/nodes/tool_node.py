@@ -4,5 +4,6 @@ from app.ai.tools import TOOLS
 
 
 tool_node = ToolNode(
-    list(TOOLS.values())
+    list(TOOLS.values()),
+    handle_tool_errors=True,
 )
