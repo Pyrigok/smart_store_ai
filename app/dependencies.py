@@ -2,17 +2,15 @@
 from collections.abc import AsyncGenerator
 
 import jwt
+from app.database import AsyncSessionLocal
+from app.repositories.customer_repository import CustomerRepository
+from app.services.auth_service import decode_access_token
 from fastapi import Depends, HTTPException, status
 from fastapi.security import (
     HTTPAuthorizationCredentials,
     HTTPBearer,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.database import AsyncSessionLocal
-from app.repositories.customer_repository import CustomerRepository
-from app.services.auth_service import decode_access_token
-
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -50,7 +48,7 @@ def get_current_customer(
     try:
         customer_id = decode_access_token(credentials.credentials)
     except (jwt.InvalidTokenError, ValueError, TypeError, KeyError):
-        raise unauthorized_exception
+        raise unauthorized_exception from None
 
     customer = customer_repository.get_customer(customer_id)
 

@@ -1,11 +1,10 @@
-from langchain_core.messages import ToolMessage, AIMessage
-from langchain_openai import ChatOpenAI
-
 from app.ai.constants import END_NODE, TOOLS_NODE
 from app.ai.langchain_state import LangChainAgentState
 from app.ai.router import should_continue
-from app.settings import settings
 from app.ai.tools import TOOLS
+from app.settings import settings
+from langchain_core.messages import AIMessage, ToolMessage
+from langchain_openai import ChatOpenAI
 
 
 class LangChainAgent:

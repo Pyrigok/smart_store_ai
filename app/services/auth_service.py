@@ -1,11 +1,9 @@
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
-from pwdlib import PasswordHash
-
 from app.settings import settings
-
+from pwdlib import PasswordHash
 
 password_hash = PasswordHash.recommended()
 
@@ -31,7 +29,7 @@ def create_access_token(customer_id: int) -> str:
     """
     Creates a signed JWT access token for a customer.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     payload = {
         "sub": str(customer_id),

@@ -1,6 +1,4 @@
 
-from fastapi import APIRouter, HTTPException, status
-
 from app.repositories.customer_repository import CustomerRepository
 from app.schemas import (
     CustomerPublic,
@@ -13,7 +11,7 @@ from app.services.customer_service import (
     CustomerService,
     InvalidCredentialsError,
 )
-
+from fastapi import APIRouter, HTTPException, status
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -40,7 +38,7 @@ def register_customer(request: RegisterRequest):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="A customer with this email already exists.",
-        )
+        ) from None
 
     return customer
 
@@ -63,6 +61,6 @@ def login_customer(request: LoginRequest):
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
             headers={"WWW-Authenticate": "Bearer"},
-        )
+        )  from None
 
     return result

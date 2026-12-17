@@ -1,7 +1,6 @@
+from app.settings import settings
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-
-from app.settings import settings
 
 
 def create_checkpointer():

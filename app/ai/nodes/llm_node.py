@@ -1,16 +1,14 @@
 
-from langchain_core.messages import SystemMessage
-from langchain_core.messages.utils import (
-    trim_messages,
-    count_tokens_approximately,
-)
-from langchain_core.runnables import RunnableConfig
-
 from app.ai.config import get_runtime_config
 from app.ai.graph_state import GraphState
 from app.ai.langchain_agent import LangChainAgent
 from app.ai.prompts import STORE_AGENT_PROMPT
-
+from langchain_core.messages import SystemMessage
+from langchain_core.messages.utils import (
+    count_tokens_approximately,
+    trim_messages,
+)
+from langchain_core.runnables import RunnableConfig
 
 agent = LangChainAgent()
 
