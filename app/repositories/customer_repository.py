@@ -1,10 +1,9 @@
 
 from typing import Any
 
-from sqlalchemy import select
-
 from app.database import SyncSessionLocal
 from app.models.customer import Customer
+from sqlalchemy import select
 
 
 class CustomerRepository:

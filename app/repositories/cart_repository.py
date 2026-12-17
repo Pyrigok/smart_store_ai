@@ -2,11 +2,10 @@
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import delete, select, update
-from sqlalchemy.dialects.postgresql import insert
-
 from app.database import SyncSessionLocal
 from app.models.cart_item import CartItem
+from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import insert
 
 
 class CartRepository:

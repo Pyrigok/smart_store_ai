@@ -1,4 +1,4 @@
-from app.ai.constants import TOOLS_NODE, END_NODE
+from app.ai.constants import END_NODE, TOOLS_NODE
 
 
 def should_continue(state):

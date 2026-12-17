@@ -1,14 +1,13 @@
 
 from typing import Any
 
-from sqlalchemy.exc import IntegrityError
-
 from app.repositories.customer_repository import CustomerRepository
 from app.services.auth_service import (
     create_access_token,
     hash_password,
     verify_password,
 )
+from sqlalchemy.exc import IntegrityError
 
 
 class CustomerAlreadyExistsError(Exception):

@@ -1,6 +1,6 @@
 from typing import Annotated, TypedDict
 
-from langchain_core.messages import BaseMessage, AnyMessage
+from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 
 

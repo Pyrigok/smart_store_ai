@@ -1,9 +1,7 @@
 import logging
 
-from fastapi import APIRouter, HTTPException
-
 from app.ai.async_checkpointer_manager import async_checkpointer_manager
-
+from fastapi import APIRouter, HTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -36,4 +34,4 @@ async def health_ready():
         raise HTTPException(
             status_code=503,
             detail="Application is not ready",
-        )
+        )  from None

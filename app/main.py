@@ -1,25 +1,23 @@
 import time
 from contextlib import asynccontextmanager
-from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
-from fastapi.responses import Response
 
-from fastapi import FastAPI
 import sentry_sdk
-
-from app.settings import settings
-
-from app.ai.checkpointer_manager import checkpointer_manager
 from app.ai.async_checkpointer_manager import async_checkpointer_manager
 from app.ai.async_graph import build_async_graph
+from app.ai.checkpointer_manager import checkpointer_manager
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
 from app.api.health import router as health_router
 from app.core.logging import setup_logging
 from app.core.metrics import (
-    HTTP_REQUESTS_TOTAL,
     HTTP_REQUEST_DURATION_SECONDS,
+    HTTP_REQUESTS_TOTAL,
 )
 from app.core.telemetry import setup_telemetry
+from app.settings import settings
+from fastapi import FastAPI
+from fastapi.responses import Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 
 @asynccontextmanager

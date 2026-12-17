@@ -1,15 +1,13 @@
 
 from decimal import Decimal
 
-from langchain_core.tools import tool
-from langchain_core.runnables import RunnableConfig
-
 from app.ai.config import get_runtime_config
 from app.repositories.cart_repository import CartRepository
 from app.repositories.customer_repository import CustomerRepository
 from app.services.cart_service import CartService
 from app.services.customer_service import CustomerService
-
+from langchain_core.runnables import RunnableConfig
+from langchain_core.tools import tool
 
 customer_repository = CustomerRepository()
 cart_repository = CartRepository()

@@ -2,6 +2,10 @@
 import json
 import logging
 
+from app.ai.graph import build_graph
+from app.ai.memory_service import MemoryService
+from app.dependencies import get_current_customer
+from app.schemas import ChatRequest, ChatResponse, ResumeRequest
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import (
@@ -11,12 +15,6 @@ from langchain_core.messages import (
     ToolMessage,
 )
 from langgraph.types import Command
-
-from app.ai.graph import build_graph
-from app.ai.memory_service import MemoryService
-from app.dependencies import get_current_customer
-from app.schemas import ChatRequest, ChatResponse, ResumeRequest
-
 
 router = APIRouter()
 graph = build_graph()

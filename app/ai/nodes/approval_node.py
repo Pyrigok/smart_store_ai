@@ -1,7 +1,6 @@
+from app.ai.graph_state import GraphState
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.types import interrupt
-
-from app.ai.graph_state import GraphState
 
 
 def approval_node(state: GraphState):
